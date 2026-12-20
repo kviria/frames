@@ -1,0 +1,76 @@
+{
+  "name": "@kviria/frames",
+  "version": "0.1.0",
+  "description": "Zero-dependency qualitative spatial reference frames, divided-carriageway street-side geometry, Freksa/Frank directional cones, RCC-8 barriers, and Spatial Scene Graph / Graph-REG algebra in TypeScript",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "keywords": [
+    "spatial-reasoning",
+    "qualitative-spatial-reasoning",
+    "reference-frames",
+    "egocentric",
+    "linear-referencing",
+    "iso-19148",
+    "double-cross-calculus",
+    "rcc-8",
+    "scene-graph",
+    "referring-expression-generation",
+    "geospatial",
+    "urban-geometry",
+    "typescript"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kviria/frames.git"
+  },
+  "homepage": "https://github.com/Kviria/frames#readme",
+  "bugs": {
+    "url": "https://github.com/Kviria/frames/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    }
+  },
+  "files": [
+    "dist",
+    "SPEC.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "node scripts/clean-dist.mjs && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json && node scripts/emit-pkg-types.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "bench": "npm run build && node bench/scene-100.mjs",
+    "check": "npm run typecheck && npm run lint && npm run build && npm test",
+    "prepublishOnly": "npm run check"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.5",
+    "eslint": "^10.17.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.0"
+  }
+}
