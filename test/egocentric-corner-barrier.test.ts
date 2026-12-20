@@ -46,6 +46,19 @@ describe("egocentric — Freksa Double-Cross & Frank directional cones", () => {
     });
     // Heading 360 wraps to 0 cleanly
     expect(classifyEgocentricPlanar({ x: 0, y: 0 }, 360, { x: 0, y: 50 }).kind).toBe("ok");
+    // Non-finite or out-of-range coordinates return no_basis: no_geometry (never too_close)
+    expect(classifyEgocentricPlanar({ x: 0, y: 0 }, 0, { x: Number.NaN, y: 50 })).toEqual({
+      kind: "no_basis",
+      reason: "no_geometry",
+    });
+    expect(classifyEgocentric({ lat: 37.76, lng: -122.41 }, 0, { lat: 95, lng: -122.41 })).toEqual({
+      kind: "no_basis",
+      reason: "no_geometry",
+    });
+    expect(inDirectionPlanar({ x: 0, y: 0 }, 0, { x: Number.POSITIVE_INFINITY, y: 0 }, "ahead")).toEqual({
+      kind: "no_basis",
+      reason: "no_geometry",
+    });
     // Under RELATIVE_MIN_M (10 m) -> too_close
     expect(
       classifyEgocentricPlanar({ x: 0, y: 0 }, 0, { x: 0, y: RELATIVE_MIN_M - 1 }),

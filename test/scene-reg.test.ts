@@ -5,10 +5,12 @@ import {
   buildSceneGraph,
   composeWithVisibility,
   composeWithVisibilityPlanar,
+  corridorFrame,
   createSceneGraph,
   createTangentPlane,
   distinguish,
   groundConstraints,
+  inDirection,
   unproject,
   type BarrierFeature,
   type GeoPolyline,
@@ -104,6 +106,52 @@ describe("scene — multi-hop compositional constraint grounding", () => {
       { type: "not", constraint: { type: "rel", rel: "separated_by_barrier", barrierKind: "highway" } },
     ]);
     expect(sameSideOnly.map((r) => r.nodeId)).toEqual(["cafe-vis", "cafe-near-occluded"]);
+  });
+
+  it("enforces corridor-side exclusion for scene-graph 'right' queries and checks barriers on across pairs", () => {
+    const origin = { lat: 25.7782, lng: -80.1886 };
+    const plane = createTangentPlane(origin);
+    const avenue: GeoPolyline = [
+      unproject(plane, { x: 0, y: -200 }),
+      unproject(plane, { x: 0, y: 200 }),
+    ];
+    const medianFence: BarrierFeature = {
+      id: "rail-median",
+      kind: "rail",
+      geometry: [
+        unproject(plane, { x: 2, y: -200 }),
+        unproject(plane, { x: 2, y: 200 }),
+      ],
+    };
+
+    // Observer is deep on the west side (-40, 0) facing North (0°):
+    // (-10, +8) sits at +75° bearing from observer's body, yet still on the WEST (left) side of the street!
+    const graph = buildSceneGraph({
+      observer: { location: unproject(plane, { x: -40, y: 0 }), heading: 0, mode: "corridor" },
+      streets: [{ name: "Main Ave", runs: [avenue] }],
+      barriers: [medianFence],
+      places: [
+        { id: "west-inboard", name: "West Inboard Cafe", tags: ["coffee_shop"], street: "Main Ave", location: unproject(plane, { x: -10, y: 8 }) },
+        { id: "east-across", name: "East Across Cafe", tags: ["coffee_shop"], street: "Main Ave", location: unproject(plane, { x: 20, y: 12 }) },
+      ],
+    });
+
+    const onRight = groundConstraints(graph, [
+      { type: "tag", tag: "coffee_shop" },
+      { type: "sector", sector: "right" },
+    ]);
+    expect(onRight.map((r) => r.nodeId)).toEqual(["east-across"]);
+
+    // Non-observer across pair also records barrier separation
+    const separatedFromWest = groundConstraints(
+      graph,
+      [
+        { type: "rel", rel: "across", targetId: "west-inboard" },
+        { type: "rel", rel: "separated_by_barrier", targetId: "west-inboard", barrierKind: "rail" },
+      ],
+      { originId: "west-inboard" },
+    );
+    expect(separatedFromWest.map((r) => r.nodeId)).toEqual(["east-across"]);
   });
 });
 
@@ -228,6 +276,90 @@ describe("composeWithVisibility & dual ESM/CJS bundle parity", () => {
         new Set(),
       ),
     ).toEqual({ kind: "ill_posed", reason: "invalid_heading" });
+  });
+
+  it("executes README Quick Start examples cleanly", () => {
+    const observer = { lat: 25.7782, lng: -80.1888 };
+    const biscayneRuns: readonly GeoPolyline[] = [
+      [
+        { lat: 25.7755, lng: -80.1885 },
+        { lat: 25.7815, lng: -80.1885 },
+      ],
+      [
+        { lat: 25.7815, lng: -80.1887 },
+        { lat: 25.7755, lng: -80.1887 },
+      ],
+    ];
+    const frame = corridorFrame(observer, biscayneRuns);
+    expect(frame.kind).toBe("ok");
+    if (frame.kind === "ok") {
+      const target = { lat: 25.7788, lng: -80.1882 };
+      expect(frame.value.classify(target)).toMatchObject({
+        kind: "ok",
+        value: { side: "across", crossedDividedBand: true },
+      });
+      expect(
+        inDirection(observer, 0, target, "right", {
+          mode: "corridor",
+          corridorFrame: frame.value,
+        }),
+      ).toEqual({ kind: "ok", value: true });
+    }
+
+    const graph = buildSceneGraph({
+      observer: { location: { lat: 40.7166, lng: -73.9602 }, heading: 0, mode: "corridor" },
+      streets: [
+        {
+          name: "Wythe Ave",
+          runs: [
+            [
+              { lat: 40.7155, lng: -73.96 },
+              { lat: 40.7185, lng: -73.96 },
+            ],
+          ],
+        },
+      ],
+      crossings: [
+        {
+          id: "grand-wythe",
+          location: { lat: 40.717, lng: -73.96 },
+          streets: ["Wythe Ave", "Grand St"],
+        },
+      ],
+      places: [
+        {
+          id: "cafe-corner",
+          name: "Starbucks",
+          tags: ["coffee_shop"],
+          street: "Wythe Ave",
+          location: { lat: 40.7169, lng: -73.9598 },
+        },
+        {
+          id: "cafe-midblock",
+          name: "Starbucks",
+          tags: ["coffee_shop"],
+          street: "Wythe Ave",
+          location: { lat: 40.7163, lng: -73.9598 },
+        },
+        {
+          id: "pocket-park",
+          kind: "landmark",
+          name: "Wythe Park",
+          tags: ["park"],
+          street: "Wythe Ave",
+          location: { lat: 40.7168, lng: -73.9602 },
+        },
+      ],
+    });
+    const matches = groundConstraints(graph, [
+      { type: "tag", tag: "coffee_shop" },
+      { type: "rel", rel: "across", targetTag: "park" },
+      { type: "rel", rel: "at_corner" },
+    ]);
+    expect(matches.map((m) => m.nodeId)).toEqual(["cafe-corner"]);
+    const ref = distinguish(graph, "cafe-corner", ["cafe-midblock"]);
+    expect(ref.unique).toBe(true);
+    expect(ref.facts[0]?.rel).toBe("at_corner");
   });
 
   it("ships identical public API symbols across built ESM and CJS bundles", async () => {

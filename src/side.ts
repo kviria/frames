@@ -224,6 +224,7 @@ function nearestSegmentOnRun(
   for (let i = 0; i + 1 < run.length; i += 1) {
     const a = run[i]!;
     const b = run[i + 1]!;
+    if (!isValidPlanarPoint(a) || !isValidPlanarPoint(b)) continue;
     if (a.x === b.x && a.y === b.y) continue;
     const proj = projectToSegmentPlanar(point, a, b);
     if (!best || proj.distanceM < best.distanceM) {
@@ -252,6 +253,7 @@ export function streetOnBothSidesPlanar(
     for (let i = 0; i + 1 < run.length; i += 1) {
       const a = run[i]!;
       const b = run[i + 1]!;
+      if (!isValidPlanarPoint(a) || !isValidPlanarPoint(b)) continue;
       if (a.x === b.x && a.y === b.y) continue;
       const proj = projectToSegmentPlanar(point, a, b);
       feet.push({ distanceM: proj.distanceM, x: proj.toFoot.x, y: proj.toFoot.y });

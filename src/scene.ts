@@ -704,6 +704,26 @@ export function buildSceneGraph(input: BuildSceneGraphInput): SceneGraph {
           };
           edges.push({ from: a.pp.input.id, to: b.pp.input.id, rel: "across", meta });
           edges.push({ from: b.pp.input.id, to: a.pp.input.id, rel: "across", meta });
+          if (indexedBarriers.length > 0) {
+            const pairBar = separatedByIndexedBarriers(
+              a.pp.measurePoint,
+              b.pp.measurePoint,
+              indexedBarriers,
+              { endpointMarginM: barrierMarginM },
+            );
+            if (pairBar.separated) {
+              for (let bk = 0; bk < pairBar.crossed.length; bk += 1) {
+                const crossed = pairBar.crossed[bk]!;
+                const bMeta: SceneEdgeMeta = {
+                  barrierKind: crossed.kind,
+                  barrierId: crossed.id,
+                  distanceM: dist,
+                };
+                edges.push({ from: a.pp.input.id, to: b.pp.input.id, rel: "separated_by_barrier", meta: bMeta });
+                edges.push({ from: b.pp.input.id, to: a.pp.input.id, rel: "separated_by_barrier", meta: bMeta });
+              }
+            }
+          }
         }
       }
     }
@@ -832,16 +852,35 @@ export function buildSceneGraph(input: BuildSceneGraphInput): SceneGraph {
       if (validHeading !== null) {
         const ego = classifyEgocentricPlanar(observerPlanar, validHeading, pp.point, egoOpts);
         if (ego.kind === "ok") {
-          edges.push({
-            from: observerId,
-            to: pp.input.id,
-            rel: "in_sector",
-            meta: {
-              sector: ego.value.sector8,
-              coarse: ego.value.coarse,
-              distanceM: ego.value.distanceM,
-            },
-          });
+          let allowPrimary = true;
+          if (
+            mode === "corridor" &&
+            observerCorridorFrame &&
+            (ego.value.coarse === "right" || ego.value.coarse === "left")
+          ) {
+            const sideCheck = inDirectionPlanar(
+              observerPlanar,
+              validHeading,
+              pp.point,
+              ego.value.coarse,
+              egoOpts,
+            );
+            if (sideCheck.kind !== "ok" || !sideCheck.value) {
+              allowPrimary = false;
+            }
+          }
+          if (allowPrimary) {
+            edges.push({
+              from: observerId,
+              to: pp.input.id,
+              rel: "in_sector",
+              meta: {
+                sector: ego.value.sector8,
+                coarse: ego.value.coarse,
+                distanceM: ego.value.distanceM,
+              },
+            });
+          }
           // In corridor mode, a target ahead-right / ahead-left in (0°, +45°) also satisfies corridor "right" / "left".
           if (mode === "corridor" && ego.value.coarse === "ahead") {
             const sideDir: CoarseSector | null =
@@ -948,9 +987,15 @@ function evaluateConstraint(
     case "rel": {
       const matched: SceneEdge[] = [];
       const streetKey = constraint.street ? normStreetKey(constraint.street) : undefined;
+      // When querying barrier separation without an explicit target, evaluate relative to originId.
+      const effectiveTargetId =
+        constraint.targetId ??
+        (constraint.rel === "separated_by_barrier" && constraint.targetTag === undefined
+          ? originId
+          : undefined);
       const matchesEdge = (e: SceneEdge, otherId: string): boolean => {
         if (e.rel !== constraint.rel) return false;
-        if (constraint.targetId !== undefined && otherId !== constraint.targetId) return false;
+        if (effectiveTargetId !== undefined && otherId !== effectiveTargetId) return false;
         if (constraint.targetTag !== undefined) {
           const otherNode = graph.nodes.get(otherId);
           if (!otherNode?.tags || !otherNode.tags.includes(constraint.targetTag)) return false;

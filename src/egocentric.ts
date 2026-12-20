@@ -8,6 +8,8 @@ import {
   bearingDeg,
   compass8,
   distanceM,
+  isValidGeoPoint,
+  isValidPlanarPoint,
   normalizeHeading,
   planarBearingDeg,
   planarDistanceM,
@@ -17,6 +19,7 @@ import type { CorridorFrame, PlanarCorridorFrame } from "./side.js";
 import {
   ambiguous,
   illPosed,
+  noBasis,
   ok,
   SECTORS_8,
   type CoarseSector,
@@ -127,7 +130,10 @@ function classifyFromKinematics(
   corridorRightMaxDeg: number,
   corridorAligned: boolean | undefined,
 ): EpistemicResult<EgocentricClassification> {
-  if (!Number.isFinite(dist) || dist < minDistM) {
+  if (!Number.isFinite(dist)) {
+    return noBasis("no_geometry");
+  }
+  if (dist < minDistM) {
     return ambiguous("too_close");
   }
   const rel = relativeAngleDeg(heading, bearing);
@@ -197,7 +203,10 @@ function evaluateDirectionFromKinematics(
   alignment: CorridorAlignment,
   targetSign: -1 | 1 | null,
 ): EpistemicResult<boolean> {
-  if (!Number.isFinite(dist) || dist < minDistM) {
+  if (!Number.isFinite(dist)) {
+    return noBasis("no_geometry");
+  }
+  if (dist < minDistM) {
     return ambiguous("too_close");
   }
   const rel = relativeAngleDeg(heading, bearing);
@@ -284,6 +293,9 @@ export function classifyEgocentricPlanar(
 ): EpistemicResult<EgocentricClassification> {
   const heading = normalizeHeading(headingDeg);
   if (heading === null) return illPosed("invalid_heading");
+  if (!isValidPlanarPoint(observer) || !isValidPlanarPoint(target)) {
+    return noBasis("no_geometry");
+  }
 
   const mode = opts?.mode ?? "stationary";
   const minDistM = opts?.minDistM ?? RELATIVE_MIN_M;
@@ -315,6 +327,9 @@ export function classifyEgocentric(
 ): EpistemicResult<EgocentricClassification> {
   const heading = normalizeHeading(headingDeg);
   if (heading === null) return illPosed("invalid_heading");
+  if (!isValidGeoPoint(observer) || !isValidGeoPoint(target)) {
+    return noBasis("no_geometry");
+  }
 
   const mode = opts?.mode ?? "stationary";
   const minDistM = opts?.minDistM ?? RELATIVE_MIN_M;
@@ -351,6 +366,9 @@ export function inDirectionPlanar(
 ): EpistemicResult<boolean> {
   const heading = normalizeHeading(headingDeg);
   if (heading === null) return illPosed("invalid_heading");
+  if (!isValidPlanarPoint(observer) || !isValidPlanarPoint(target)) {
+    return noBasis("no_geometry");
+  }
 
   const mode = opts?.mode ?? "stationary";
   const minDistM = opts?.minDistM ?? RELATIVE_MIN_M;
@@ -391,6 +409,9 @@ export function inDirection(
 ): EpistemicResult<boolean> {
   const heading = normalizeHeading(headingDeg);
   if (heading === null) return illPosed("invalid_heading");
+  if (!isValidGeoPoint(observer) || !isValidGeoPoint(target)) {
+    return noBasis("no_geometry");
+  }
 
   const mode = opts?.mode ?? "stationary";
   const minDistM = opts?.minDistM ?? RELATIVE_MIN_M;
