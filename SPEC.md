@@ -103,6 +103,7 @@ Divided boulevards are frequently digitized as two parallel carriageways with op
    - Distance to ANY carriageway $< 1.5\text{ m}$ $\to$ `ill_posed("on_line")`.
    - Opposite signs against two band carriageways whose vectors from $P$ satisfy $\cos(\vec{v}_i, \vec{v}_j) < -0.5$ $\to$ `ill_posed("in_median")`.
    - Consistent signs outside the band yield a unified `sign` invariant to reversing either or both carriageways.
+4. **Origin vs. target asymmetry on non-band runs (urban squares / loops):** Establishing a `CorridorFrame` at `origin` checks `streetOnBothSidesPlanar` against ALL same-name runs (so standing inside a civic square or loop road refuses `ill_posed("street_on_both_sides")`). Classifying a `target` via `frame.classify(target)` checks `on_line`, `in_median`, `vertex_disagreement`, and self-hairpin against the established corridor `band` only, so an outer storefront facing a named square can still resolve the central park or civic building as `"across"`.
 
 ---
 

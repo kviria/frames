@@ -221,6 +221,32 @@ describe("side — divided-carriageway corridor bands & corridorFrame", () => {
     expect(bandRes.value.runs).toHaveLength(1);
   });
 
+  it("refuses urban-square origin as street_on_both_sides while allowing outer storefronts to see the square island across", () => {
+    // 90 m x 90 m named civic square loop (e.g., courthouse or park island surrounded on 4 sides).
+    const northLeg = [{ x: 45, y: 45 }, { x: -45, y: 45 }];
+    const westLeg = [{ x: -45, y: 45 }, { x: -45, y: -45 }];
+    const southLeg = [{ x: -45, y: -45 }, { x: 45, y: -45 }];
+    const eastLeg = [{ x: 45, y: -45 }, { x: 45, y: 45 }];
+    const squareRuns = [northLeg, westLeg, southLeg, eastLeg];
+
+    // Standing inside the square surrounded on all sides -> ill_posed: street_on_both_sides.
+    expect(corridorFramePlanar({ x: 0, y: 0 }, squareRuns)).toEqual({
+      kind: "ill_posed",
+      reason: "street_on_both_sides",
+    });
+
+    // Standing on the outer north sidewalk -> cleanly establishes frame on northLeg;
+    // the central building (0, 0) sits directly across northLeg from the storefront.
+    const outerFrame = corridorFramePlanar({ x: 0, y: 65 }, squareRuns);
+    expect(outerFrame.kind).toBe("ok");
+    if (outerFrame.kind !== "ok") return;
+    const island = outerFrame.value.classifyPlanar({ x: 0, y: 0 });
+    expect(island.kind).toBe("ok");
+    if (island.kind === "ok") {
+      expect(island.value.side).toBe("across");
+    }
+  });
+
   it("supports WGS-84 corridorFrame and alongOrder cleanly", () => {
     const plane = createTangentPlane({ lat: LAT, lng: LNG });
     const geoNb = nb.map((p) => unproject(plane, p));

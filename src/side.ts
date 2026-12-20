@@ -510,11 +510,16 @@ export function buildCorridorBandPlanar(
 export function classifyAgainstBandPlanar(
   point: PlanarPoint,
   band: CorridorBand,
-  opts?: { readonly maxOffsetM?: number; readonly onLineToleranceM?: number },
+  opts?: {
+    readonly maxOffsetM?: number;
+    readonly onLineToleranceM?: number;
+    readonly checkNonBandBothSides?: boolean;
+  },
 ): EpistemicResult<RunSideClassification> {
   if (!isValidPlanarPoint(point)) return noBasis("no_geometry");
   const maxOffsetM = opts?.maxOffsetM ?? MAX_CENTERLINE_OFFSET_M;
   const onLineToleranceM = opts?.onLineToleranceM ?? ON_LINE_TOLERANCE_M;
+  const checkNonBandBothSides = opts?.checkNonBandBothSides ?? true;
 
   if (!band.isDivided) {
     const res = sideAgainstRunPlanar(point, band.primaryRun, {
@@ -524,6 +529,7 @@ export function classifyAgainstBandPlanar(
     });
     if (res.kind !== "ok") return res;
     if (
+      checkNonBandBothSides &&
       band.nonBandRuns.length > 0 &&
       streetOnBothSidesPlanar(point, [band.primaryRun, ...band.nonBandRuns])
     ) {
@@ -598,6 +604,7 @@ export function classifyAgainstBandPlanar(
     return illPosed("street_on_both_sides");
   }
   if (
+    checkNonBandBothSides &&
     band.nonBandRuns.length > 0 &&
     streetOnBothSidesPlanar(point, [...band.runs, ...band.nonBandRuns])
   ) {
@@ -646,7 +653,11 @@ export function corridorFramePlanar(
     maxOffsetM,
     onLineToleranceM,
     classifyPlanar(target: PlanarPoint): EpistemicResult<CorridorClassification> {
-      const targetSide = classifyAgainstBandPlanar(target, band, { maxOffsetM, onLineToleranceM });
+      const targetSide = classifyAgainstBandPlanar(target, band, {
+        maxOffsetM,
+        onLineToleranceM,
+        checkNonBandBothSides: false,
+      });
       if (targetSide.kind !== "ok") return targetSide;
       const loc = locateOnRun(band.primaryRun, target);
       if (!loc) return noBasis("no_geometry");
