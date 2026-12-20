@@ -62,7 +62,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "bench": "npm run build && node bench/scene-100.mjs",
-    "check": "npm run typecheck && npm run lint && npm run build && npm test",
+    "check": "npm run build && npm run typecheck && npm run lint && npm test",
     "prepublishOnly": "npm run check"
   },
   "devDependencies": {

@@ -363,16 +363,17 @@ describe("composeWithVisibility & dual ESM/CJS bundle parity", () => {
   });
 
   it("ships identical public API symbols across built ESM and CJS bundles", async () => {
-    const esm = await import("../dist/esm/index.js");
+    const esmUrl = new URL("../dist/esm/index.js", import.meta.url).href;
+    const esm = (await import(esmUrl)) as Record<string, unknown>;
     const require = createRequire(import.meta.url);
-    const cjs = require("../dist/cjs/index.js");
+    const cjs = require("../dist/cjs/index.js") as Record<string, unknown>;
 
     const esmKeys = Object.keys(esm).sort();
     const cjsKeys = Object.keys(cjs).sort();
     expect(cjsKeys).toEqual(esmKeys);
-    expect(esm.MAX_CENTERLINE_OFFSET_M).toBe(80);
-    expect(cjs.MAX_CENTERLINE_OFFSET_M).toBe(80);
-    expect(typeof esm.buildSceneGraph).toBe("function");
-    expect(typeof cjs.buildSceneGraph).toBe("function");
+    expect(esm["MAX_CENTERLINE_OFFSET_M"]).toBe(80);
+    expect(cjs["MAX_CENTERLINE_OFFSET_M"]).toBe(80);
+    expect(typeof esm["buildSceneGraph"]).toBe("function");
+    expect(typeof cjs["buildSceneGraph"]).toBe("function");
   });
 });
